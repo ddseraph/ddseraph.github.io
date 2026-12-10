@@ -26,26 +26,40 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # 节流：Cloudflare Worker 每 5 分钟触发一次，这里按"线上图片年龄"过滤，
+      # 只有超过 INTERVAL_MIN 分钟才真正渲染发布，即约半小时刷新一次。
+      - name: Check refresh interval
+        id: gate
+        env:
+          INTERVAL_MIN: '25'
+        run: python gate.py
+
       - name: Install fonts
+        if: steps.gate.outputs.run == 'true'
         run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
 
       - name: Install Pillow
+        if: steps.gate.outputs.run == 'true'
         run: pip install Pillow
 
       - name: Render
+        if: steps.gate.outputs.run == 'true'
         env:
           GAODE_KEY: ${{ secrets.GAODE_KEY }}
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
         run: python cloud_render.py
 
       - name: Configure Pages
+        if: steps.gate.outputs.run == 'true'
         uses: actions/configure-pages@v5
 
       - name: Upload artifact
+        if: steps.gate.outputs.run == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: '_site'
 
       - name: Deploy to Pages
         id: deployment
+        if: steps.gate.outputs.run == 'true'
         uses: actions/deploy-pages@v4
